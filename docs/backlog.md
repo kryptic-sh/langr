@@ -22,6 +22,19 @@ whose inputs changed, judged from the PR's changed files. Not started.
 
 ## CI
 
+- **The lockfile needs a newer Rust than `rust-version` declares.** Cargo.toml
+  says `rust-version = "1.84"`, but after the 2026-12-14 dependency update
+  several crates on default paths need 1.85 (`clap`, `getrandom` 0.4 through
+  tokenizers and ahash, `unicode-segmentation` 1.14, `windows-sys` 0.101), and
+  the optional `ureq` path needs 1.88 (`icu_properties` and `icu_normalizer` 2.4
+  through url and idna). The old lock already needed 1.86 on that path. Clippy's
+  `incompatible_msrv` lint already fails CI on main (since 2026-11-28) on
+  `str::floor_char_boundary` in `Detector::detect` (`src/detect.rs`), stable
+  since 1.91, so `CI result` stays red until this is settled. Edition 2021
+  resolves without regard to `rust-version`, and no CI job builds on the
+  declared minimum. Raise `rust-version` (to 1.91 for the code as it is), or
+  replace the call and add a minimum-version check to CI; either is the owner's
+  call.
 - **The release through the shared actions is unverified until the next tag.**
   `.github/workflows/ci.yml` publishes through kryptic-sh/actions, which no
   langr tag has gone through yet. `publish-crates` needs a `release` environment
