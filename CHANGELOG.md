@@ -8,6 +8,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The minimum supported Rust is now 1.91 (`rust-version` in `Cargo.toml`, was
+  1.84). `Detector::detect` uses `str::floor_char_boundary`, stable since 1.91,
+  and the locked dependencies already needed Rust 1.85, or 1.88 with the
+  `corpus` feature.
 - CI and the release run on the shared actions of kryptic-sh/actions. New checks
   on every pull request: cargo-deny (it ran only weekly before), cargo-audit,
   and a packaging dry run. A `v*` tag is checked against `Cargo.toml`'s version
