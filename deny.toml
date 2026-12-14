@@ -1,6 +1,7 @@
 # cargo-deny configuration — https://embarkstudios.github.io/cargo-deny/
-# Run via the weekly Cron workflow (advisories change over time, so this is not
-# a per-PR gate). Locally: `cargo deny --all-features check`.
+# Run by the CI workflow on every pull request, every push to main and every
+# `v*` tag, and weekly in Cron, since advisories change over time. Locally:
+# `cargo deny --all-features check`.
 
 [advisories]
 db-urls = ["https://github.com/RustSec/advisory-db"]

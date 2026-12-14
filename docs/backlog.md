@@ -22,10 +22,10 @@ whose inputs changed, judged from the PR's changed files. Not started.
 
 ## CI
 
-- **Add a cargo-audit job to CI.** (2026-11-28.) The owner wants every
-  kryptic-sh repo we own to run both cargo-deny and cargo-audit in CI. This one
-  runs cargo-deny (`.github/workflows/cron.yml`) but has no cargo-audit job.
-  lyr's `.github/workflows/ci.yml` is the model: an `audit` job on
-  `ubuntu-latest` that installs `cargo-audit` with `taiki-e/install-action@v2`
-  and runs plain `cargo audit`, which fails only on vulnerabilities
-  (unmaintained and yanked crates are warnings).
+- **The release through the shared actions is unverified until the next tag.**
+  `.github/workflows/ci.yml` publishes through kryptic-sh/actions, which no
+  langr tag has gone through yet. `publish-crates` needs a `release` environment
+  restricted to `v*` tags and holding `CARGO_REGISTRY_TOKEN`. The environment
+  and its tag policy exist (created 2026-12-14); the secret is an org secret
+  today, and the owner moves it into the environment's secrets. Until then the
+  org secret is what `publish-crates` reads.

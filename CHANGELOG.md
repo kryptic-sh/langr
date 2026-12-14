@@ -6,6 +6,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- CI and the release run on the shared actions of kryptic-sh/actions. New checks
+  on every pull request: cargo-deny (it ran only weekly before), cargo-audit,
+  and a packaging dry run. A `v*` tag is checked against `Cargo.toml`'s version
+  and the changelog before anything is published, a GitHub Release is now made
+  from the changelog's section for the tag (a hyphenated tag is a prerelease),
+  and crates.io comes after it, with a check that the version is listed. A
+  manual run publishes only from a `v*` tag. Every push to main rehearses the
+  release in dry-run.
+
 ## [0.1.0] - 2026-07-01
 
 Initial release.
