@@ -1,7 +1,7 @@
 # 01 — CI and release
 
 CI and the release moved onto the shared actions of kryptic-sh/actions, pinned
-to an exact tag in `.github/workflows/ci.yml`.
+by commit, with a version comment, in `.github/workflows/ci.yml`.
 
 Moved: the check jobs onto `rust-setup`, `machete` and `cargo-deny`, with a new
 `cargo-audit` job and a `package` dry run; the release into `preflight` (tag
