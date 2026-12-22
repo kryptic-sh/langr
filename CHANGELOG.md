@@ -20,6 +20,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and crates.io comes after it, with a check that the version is listed. A
   manual run publishes only from a `v*` tag. Every push to main rehearses the
   release in dry-run.
+- The crate now names its author: `authors` in `Cargo.toml` is
+  `mxaddict <mxaddict@kryptic.sh>`, so crates.io shows it (0.1.0 listed none).
 
 ## [0.1.0] - 2026-07-01
 

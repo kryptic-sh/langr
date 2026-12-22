@@ -3,6 +3,7 @@ name = "langr"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.91"
+authors = ["mxaddict <mxaddict@kryptic.sh>"]
 license = "MIT"
 description = "Fast, low-memory single-purpose language detector using an LLM subword vocab and token->language posteriors."
 repository = "https://github.com/kryptic-sh/langr"
