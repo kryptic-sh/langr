@@ -39,70 +39,46 @@ concurrency:
     github.ref_type == 'branch') }}
 
 jobs:
-  fmt:
-    name: rustfmt
+  # Clippy and the tests run on each OS in one job, so a run needs only one
+  # macOS runner: they are scarce. This job also holds the checks no OS changes
+  # (fmt, deny, audit, machete). rust-checks carries on past a failed check and
+  # names the failed ones at its end.
+  #
+  # rust-checks also builds the bins, and its nextest run builds the examples:
+  # like `cargo test`, it links each one as a regular binary.
+  #
+  # audit fails only on vulnerabilities; unmaintained and yanked crates are
+  # warnings.
+  #
+  # Linux + macOS only: the `corpus` feature pulls C toolchain deps (Oniguruma
+  # via tokenizers, liblzma via xz2) that are flaky to build under MSVC. langr
+  # is a portable library; add Windows if it's needed.
+  linux:
+    name: Linux (fmt, clippy, deny, audit, machete, tests)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: kryptic-sh/actions/rust-setup@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
+      - id: checks
+        uses: kryptic-sh/actions/rust-checks@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
         with:
-          components: rustfmt
-          cache: 'false'
-      - run: cargo fmt --all --check
+          fmt: 'true'
+          audit: 'true'
+          deny: 'true'
+          machete: 'true'
+          all-features: 'true'
+          extra-clippy-args: --all-features
 
-  clippy:
-    name: clippy ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        # Linux + macOS only: the `corpus` feature pulls C toolchain deps
-        # (Oniguruma via tokenizers, liblzma via xz2) that are flaky to build
-        # under MSVC. langr is a portable library; add Windows if it's needed.
-        os: [ubuntu-latest, macos-latest]
+  # The `linux` job's clippy run, builds and tests, on macOS.
+  macos:
+    name: macOS (clippy, tests)
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: kryptic-sh/actions/rust-setup@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
+      - id: checks
+        uses: kryptic-sh/actions/rust-checks@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
         with:
-          components: clippy
-      - run: cargo clippy --all-targets --all-features -- -D warnings
-
-  machete:
-    name: cargo-machete (unused deps)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: kryptic-sh/actions/machete@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
-
-  deny:
-    name: cargo-deny
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: kryptic-sh/actions/cargo-deny@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
-
-  audit:
-    name: cargo-audit
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      # Fails only on vulnerabilities; unmaintained and yanked crates are
-      # warnings.
-      - uses: kryptic-sh/actions/cargo-audit@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
-
-  test:
-    name: test ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: kryptic-sh/actions/rust-setup@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
-      - run: cargo test --all-features
-      - name: Build bins and examples
-        run: cargo build --all-features --bins --examples
+          all-features: 'true'
+          extra-clippy-args: --all-features
 
   # A dry run: packaged and built as crates.io would take it, on every pull
   # request, push and manual run, so a tag never finds a packaging error
@@ -158,7 +134,7 @@ jobs:
   # workflow_dispatch from a branch publishes nothing.
   github-release:
     name: GitHub release
-    needs: [preflight, fmt, clippy, test, machete, deny, audit, package]
+    needs: [preflight, linux, macos, package]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -172,18 +148,7 @@ jobs:
 
   publish-crates:
     name: Publish to crates.io
-    needs:
-      [
-        preflight,
-        fmt,
-        clippy,
-        test,
-        machete,
-        deny,
-        audit,
-        package,
-        github-release,
-      ]
+    needs: [preflight, linux, macos, package, github-release]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -237,7 +202,7 @@ jobs:
   rehearse-release:
     name: Rehearse the release (dry run; publishes on v* tags)
     if: github.ref == 'refs/heads/main'
-    needs: [fmt, clippy, test, deny]
+    needs: [linux, macos]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -271,18 +236,7 @@ jobs:
   # are skipped on a pull request by design; any other skip fails it.
   ci-result:
     name: CI result
-    needs:
-      [
-        preflight,
-        fmt,
-        clippy,
-        test,
-        machete,
-        deny,
-        audit,
-        package,
-        rehearse-release,
-      ]
+    needs: [preflight, linux, macos, package, rehearse-release]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -296,19 +250,7 @@ jobs:
   # tag.
   tag-release-status:
     name: tag-release status
-    needs:
-      [
-        preflight,
-        fmt,
-        clippy,
-        test,
-        machete,
-        deny,
-        audit,
-        package,
-        github-release,
-        publish-crates,
-      ]
+    needs: [preflight, linux, macos, package, github-release, publish-crates]
     if:
       always() && github.event_name == 'push' && startsWith(github.ref,
       'refs/tags/v')
