@@ -1,5 +1,37 @@
 # Backlog
 
+## Write a refactor plan: file sizes, seams and names (asked by the owner, 2026-12-23)
+
+`AGENTS.md` now carries the org-wide rules on file size, seams, splitting and
+naming. Write the plan that brings this repo in line with them, as
+`docs/plan/NN-file-splits.md`, listed in `docs/plan/00-index.md`. No split
+starts before the plan is reviewed.
+
+No file is past the limits (1,500 production or 3,000 test lines) at `8c47caf`,
+so the plan may turn out to be a short list, or to find nothing to do. The
+largest are `src/bin/corpus.rs` (509), `src/train.rs` (234), `src/detect.rs`
+(165) production lines.
+
+The plan needs:
+
+- **Seams.** Read each file whole and list its responsibilities; name each new
+  module for what it owns. The line counts say where to look, not where to cut.
+- **Long functions** that need cutting at their steps, whatever their file's
+  size (not measured yet).
+- **Names** that break the naming rules, listed from a read of the CLI flags,
+  constants, tests and modules (not checked yet; a search of `src` and
+  `examples` found no environment variable read). Existing names that break the
+  rules are renamed too, each in a commit of its own.
+- **Order:** one slice per file, set against the other open plans and branches
+  that touch the same files.
+
+## Ignore `/test/` and keep repository docs out of the crate
+
+- `langr-corpus` writes held-out third-party text to `test/` by default
+  (`--test-out`), and `.gitignore` has no `/test/` line.
+- `exclude` in `Cargo.toml` lists neither `/AGENTS.md` nor `/docs`, so both ship
+  in the published crate.
+
 ## Scope PR CI runs to the jobs a change needs (asked by the owner, 2026-11-28)
 
 A pull request runs every CI job, whatever files it touches. Run only the jobs
