@@ -1,30 +1,5 @@
 # Backlog
 
-## Write a refactor plan: file sizes, seams and names (asked by the owner, 2026-12-23)
-
-`AGENTS.md` now carries the org-wide rules on file size, seams, splitting and
-naming. Write the plan that brings this repo in line with them, as
-`docs/plan/NN-file-splits.md`, listed in `docs/plan/00-index.md`. No split
-starts before the plan is reviewed.
-
-No file is past the limits (1,500 production or 3,000 test lines) at `8c47caf`,
-so the plan may turn out to be a short list, or to find nothing to do. The
-largest are `src/bin/corpus.rs` (509), `src/train.rs` (234), `src/detect.rs`
-(165) production lines.
-
-The plan needs:
-
-- **Seams.** Read each file whole and list its responsibilities; name each new
-  module for what it owns. The line counts say where to look, not where to cut.
-- **Long functions** that need cutting at their steps, whatever their file's
-  size (not measured yet).
-- **Names** that break the naming rules, listed from a read of the CLI flags,
-  constants, tests and modules (not checked yet; a search of `src` and
-  `examples` found no environment variable read). Existing names that break the
-  rules are renamed too, each in a commit of its own.
-- **Order:** one slice per file, set against the other open plans and branches
-  that touch the same files.
-
 ## Ignore `/test/` and keep repository docs out of the crate
 
 - `langr-corpus` writes held-out third-party text to `test/` by default
@@ -65,3 +40,57 @@ whose inputs changed, judged from the PR's changed files. Not started.
   and its tag policy exist (created 2026-12-14); the secret is an org secret
   today, and the owner moves it into the environment's secrets. Until then the
   org secret is what `publish-crates` reads.
+
+## Bugs found while planning the refactor (2026-12-23)
+
+Found by reading the code. None is fixed, and none was reproduced by running the
+program. Each fix needs a test seen to fail without it.
+
+- **A bad model can panic `detect`.** `score` reads `languages[0]`, which is
+  empty when every posterior is zero, negative or NaN, or a weight is NaN (NaN
+  passes `w <= 0.0`). `LangModel::validate` ignores probabilities and weights,
+  and `Detector::new` and the public `Deserialize` skip it.
+  `langr-train --add-k NaN` writes such a model. Slice 0 of
+  [plan 02](plan/02-refactor.md).
+- **`langr-corpus` can report a truncated file as `Added`.** `write_lines` never
+  flushes its `BufWriter`, so an error on the last write is dropped.
+- **`--top-k 0` trains a model that only answers `und`.** `train` empties every
+  posterior and reports success. `TrainConfig` is not validated: a negative or
+  NaN `add_k` is accepted too.
+- **Swahili gets two labels.** `flores_alias` maps `swh` to `swc`, and the
+  released model has `swc`, while `CC100_LANGS` and `WIKIPEDIA_LANGS` map `sw`
+  to `swh`. A mixed corpus trains two Swahili classes.
+- **The FLORES script depends on archive order.** `fetch_flores` drops the
+  script suffix and keeps the first file per language code, so a language
+  shipped in two scripts (such as `zho_Hans` and `zho_Hant`) gets either one.
+  Not checked against the tarball.
+- **`scripts/fetch-tokenizer.sh` saves HTTP error pages.** `curl` runs without
+  `-f`, so an error response becomes `tokenizer.json` and the script prints
+  "done". It also fetches `main` and does not check the SHA-256 that
+  `models/manifest.json` pins.
+- **A failed `langr-corpus` run exits 0.** Failed downloads are only printed. A
+  `--langs` code a fixed-list source does not have is ignored without a word.
+  `--retries 0` reports every job as failed with an empty message.
+- **Training can depend on directory order.** `count_lang_dir` reads files in
+  `read_dir` order and stops at `max_tokens_per_lang`, so a capped language
+  counts different files on different filesystems, against the exact rebuild
+  `MODEL_CARD.md` describes.
+- **`calibrate` can count a sample twice.** A bucket's upper edge is `lo + 0.1`,
+  which in `f32` is above the next bucket's lower edge at 0.7 and 0.9.
+
+## Migrate off `bincode` 1.3
+
+`bincode` 1.3 is unmaintained (`RUSTSEC-2025-0141`, ignored in `deny.toml`).
+`bincode` 3.0.0 is only a `compile_error!`, so the open dependency pull request
+for it cannot pass and should be closed. The options are `bincode` 2 or another
+serializer, which is a new dependency and the owner's call. A change to the
+serialized layout bumps `MODEL_VERSION`; whether `bincode` 2 can keep the 1.3
+layout is not checked here.
+
+## Keep binary-only dependencies out of library builds
+
+Library users also build `anyhow`, `clap` and `serde_json`, which only the
+binaries and examples use. Options: (a) a default-on `cli` feature that they
+require, so users opt out with `default-features = false`; (b) leave it.
+Recommended: (a), after the typed error of [plan 02](plan/02-refactor.md). The
+owner decides.
