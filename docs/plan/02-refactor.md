@@ -144,9 +144,9 @@ commit. A slice that users can see adds its `CHANGELOG.md` entry, under
 
 1. **`TAG` and package contents,** one commit each. Rename `TAG` to `LANGR_TAG`
    in `ci.yml`. Add `/AGENTS.md` and `/docs` to `exclude` and `/test/` to
-   `.gitignore`, and delete that backlog entry. _Proof:_
-   `grep -n 'TAG' .github/workflows/ci.yml` shows every use renamed, since both
-   users run only on a tag; `cargo package --list` names neither file.
+   `.gitignore`. _Proof:_ `grep -n 'TAG' .github/workflows/ci.yml` shows every
+   use renamed, since both users run only on a tag; `cargo package --list` names
+   neither file.
 2. **Corpus binary** (`corpus.rs`), four commits:
    1. `git mv` to `src/bin/corpus/main.rs`, with the `[[bin]]` path and the
       `src/bin` sentence in AGENTS.md.
@@ -175,14 +175,14 @@ commit. A slice that users can see adds its `CHANGELOG.md` entry, under
    change. The sample-corpus rename also updates the README output that shows
    `fr` and `en`, and the `en/ fr/ ja/` layout in the `src/train.rs` module doc.
    The commits that rename `--langs` and `--retries` also update the backlog
-   entry on failed `langr-corpus` runs. _Proof:_ `--help`, and the old spelling
-   is refused; for the codes, detection on the sample corpus prints them.
-   _Keep:_ defaults.
+   item on [unreported failures](../backlog/corpus-failures-unreported.md).
+   _Proof:_ `--help`, and the old spelling is refused; for the codes, detection
+   on the sample corpus prints them. _Keep:_ defaults.
 5. **Edition 2024, then lints,** two commits. The pattern fix, the edition and
-   `cargo fmt --all` go together, since CI checks formatting; update the
-   minimum-Rust backlog entry (the resolver half is done, the CI job is not).
-   Then add `[lints.clippy]` and fix what it finds. _Proof:_ clippy passes with
-   `--all-features`. _Keep:_ `rust-version`.
+   `cargo fmt --all` go together, since CI checks formatting; cut the resolver
+   half from the [minimum-Rust backlog item](../backlog/msrv-check.md), whose CI
+   job stays open. Then add `[lints.clippy]` and fix what it finds. _Proof:_
+   clippy passes with `--all-features`. _Keep:_ `rust-version`.
 6. **Typed error,** as above, with `# Errors` docs, `Debug`, a `ReadCorpus` path
    on every corpus I/O error, and the lib.rs and README examples naming
    `langr::Error`. If `thiserror` is chosen, add it with `cargo add`. _Proof:_ a
@@ -198,11 +198,12 @@ commit. A slice that users can see adds its `CHANGELOG.md` entry, under
    `--source` becomes a `ValueEnum` that keeps today's spellings (name
    `opensubtitles` and `cc100` explicitly), so a typo fails before any download.
    Also `let … else`, the dropped `read_dir` error, `NonZeroUsize` and the
-   repeated defaults. `write_lines` flushes, with context; delete its backlog
-   entry. Update the entry on failed `langr-corpus` runs: its zero-attempts part
-   is fixed. _Proof:_ an unreachable `--tatoeba-url` shows the cause; a bad
-   `--source` after `flores` downloads nothing; zero attempts are refused;
-   `--help` shows the same defaults.
+   repeated defaults. `write_lines` flushes, with context. Cut the flush and the
+   zero attempts from the backlog item on
+   [unreported failures](../backlog/corpus-failures-unreported.md). _Proof:_ an
+   unreachable `--tatoeba-url` shows the cause; a bad `--source` after `flores`
+   downloads nothing; zero attempts are refused; `--help` shows the same
+   defaults.
 
 ## What breaks silently here
 
@@ -229,12 +230,12 @@ Nothing runs on Windows.
 
 - Slice 1, then the 0.1.1 bump and tag if decision 2 goes that way, then slices
   2 to 7.
-- [01](01-ci-and-release.md) is in progress and closes on the next tag.
+- The next tag is also the first to
+  [verify the shared release actions](../backlog/release-verification.md).
 - Open dependency pull requests, all touching `Cargo.toml` or `Cargo.lock`:
   - `ureq` 3 (CI red) changes the code slices 2 and 7 touch. Whichever lands
     second follows the code to its new file.
-  - `bincode` 3 cannot pass: the release is only a `compile_error!`. It should
-    be closed; the migration is in [the backlog](../backlog.md).
+  - `bincode` 3: see [the migration](../backlog/bincode-migration.md).
   - `tokenizers` and `sha2` are green and need only a rebase.
   - The `tar` patch needs a rerun: its macOS clippy job was cancelled.
 - There are no other branches.
@@ -261,16 +262,16 @@ Nothing runs on Windows.
    Hand-written `Display` and `Error`. _Recommended: (a)._
 2. **Release order.** (a) Tag 0.1.1 after slice 1, then ship the rest as 0.2.0.
    (b) Ship everything in 0.2.0. _Recommended: (a)_, which gets the panic fix
-   out and proves plan 01 on a small change.
+   out and proves the shared release actions on a small change.
    - Apart from the model checks under `[Unreleased]`, `main` differs from
      `v0.1.0` for users only in `rust-version` (1.84 to 1.91), `authors`, the
      lockfile and the changelog. 0.1.1 would add slice 1.
    - It needs a version bump and its changelog section first: `preflight` checks
      the tag against `Cargo.toml`.
    - A crates.io publish cannot be undone, only yanked.
-   - Settle the token first. Plan 01 says the `release` environment's
-     `CARGO_REGISTRY_TOKEN` is not set; the backlog says an org secret is what
-     `publish-crates` reads until it is moved there.
+   - Settle the token first:
+     [it is still an org secret](../backlog/release-verification.md), not one of
+     the `release` environment's.
 3. **Taste renames.** `--retries` to `--attempts`, the two `langr-train` flags
    to their `TrainConfig` field names, and the sample corpus to ISO 639-3 codes.
    No rule clearly demands them. (a) Take them in slice 4. (b) Leave them.
