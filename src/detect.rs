@@ -122,20 +122,22 @@ fn score(model: &LangModel, multilingual_threshold: f32, ids: &[u32]) -> Detecti
             }
             let w = model.token_weight[t];
             let post = &model.token_post[t];
-            if w <= 0.0 || post.is_empty() {
+            // False for a NaN too, and for the huge value a damaged file can
+            // hold, which would outweigh all other tokens.
+            let usable = w > 0.0 && w <= 1.0;
+            if !usable || post.is_empty() {
                 continue;
             }
             weight_sum += w;
             scored += 1;
             for &(lang, p) in post {
+                if !(0.0..=1.0).contains(&p) {
+                    continue;
+                }
                 if let Some(slot) = acc.get_mut(lang as usize) {
                     *slot += w * p;
                 }
             }
-        }
-
-        if weight_sum <= 0.0 {
-            return Detection::undetermined();
         }
 
         let mut languages: Vec<LangScore> = acc
@@ -148,6 +150,11 @@ fn score(model: &LangModel, multilingual_threshold: f32, ids: &[u32]) -> Detecti
             })
             .collect();
         languages.sort_by(|a, b| b.score.total_cmp(&a.score));
+        // Empty when nothing scored, or when a damaged model gave the scored
+        // tokens no usable probability.
+        if languages.is_empty() {
+            return Detection::undetermined();
+        }
 
         let top = languages[0].score;
         let second = languages.get(1).map_or(0.0, |s| s.score);
@@ -222,5 +229,40 @@ mod tests {
                                       // Token id beyond the table length must also not panic.
         let d = score(&m, DEFAULT_MULTILINGUAL_THRESHOLD, &[9999]);
         assert_eq!(d.language, crate::schema::UNDETERMINED);
+        // Nothing but the bad LangId leaves no language at all.
+        let d = score(&m, DEFAULT_MULTILINGUAL_THRESHOLD, &[1]);
+        assert_eq!(d, Detection::undetermined());
+    }
+
+    #[test]
+    fn a_token_with_no_usable_probability_is_undetermined() {
+        for p in [0.0, -1.0, 1.7e38, f32::NAN, f32::INFINITY] {
+            let mut m = toy_model();
+            m.token_post[1] = vec![(1, p)];
+            let d = score(&m, DEFAULT_MULTILINGUAL_THRESHOLD, &[1]);
+            assert_eq!(d, Detection::undetermined(), "probability {p}");
+        }
+    }
+
+    #[test]
+    fn an_out_of_range_number_leaves_the_other_tokens_scored() {
+        for bad in [1.7e38, f32::NAN, f32::INFINITY] {
+            let mut m = toy_model();
+            m.token_weight[1] = bad;
+            let d = score(&m, DEFAULT_MULTILINGUAL_THRESHOLD, &[1]);
+            assert_eq!(d, Detection::undetermined(), "weight {bad}");
+            let d = score(&m, DEFAULT_MULTILINGUAL_THRESHOLD, &[1, 2]);
+            assert_eq!(
+                (d.language.as_str(), d.confidence, d.scored_tokens),
+                ("en", 1.0, 1),
+                "weight {bad}"
+            );
+
+            let mut m = toy_model();
+            m.token_post[1] = vec![(0, bad)];
+            let d = score(&m, DEFAULT_MULTILINGUAL_THRESHOLD, &[1, 2]);
+            assert_eq!(d.language, "en", "probability {bad}");
+            assert!(d.confidence <= 1.0, "probability {bad}: {}", d.confidence);
+        }
     }
 }

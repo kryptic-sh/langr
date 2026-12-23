@@ -46,17 +46,10 @@ whose inputs changed, judged from the PR's changed files. Not started.
 Found by reading the code. None is fixed, and none was reproduced by running the
 program. Each fix needs a test seen to fail without it.
 
-- **A bad model can panic `detect`.** `score` reads `languages[0]`, which is
-  empty when every posterior is zero, negative or NaN, or a weight is NaN (NaN
-  passes `w <= 0.0`). `LangModel::validate` ignores probabilities and weights,
-  and `Detector::new` and the public `Deserialize` skip it.
-  `langr-train --add-k NaN` writes such a model. Slice 0 of
-  [plan 02](plan/02-refactor.md).
 - **`langr-corpus` can report a truncated file as `Added`.** `write_lines` never
   flushes its `BufWriter`, so an error on the last write is dropped.
 - **`--top-k 0` trains a model that only answers `und`.** `train` empties every
-  posterior and reports success. `TrainConfig` is not validated: a negative or
-  NaN `add_k` is accepted too.
+  posterior and reports success: `top_k` is not validated.
 - **Swahili gets two labels.** `flores_alias` maps `swh` to `swc`, and the
   released model has `swc`, while `CC100_LANGS` and `WIKIPEDIA_LANGS` map `sw`
   to `swh`. A mixed corpus trains two Swahili classes.

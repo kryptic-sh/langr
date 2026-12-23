@@ -21,7 +21,7 @@
 
 use crate::model::{LangId, LangModel, Posterior, MODEL_VERSION};
 use crate::tokenizer::Encoder;
-use anyhow::{bail, Context, Result};
+use anyhow::{bail, ensure, Context, Result};
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::fs;
@@ -65,6 +65,12 @@ struct LangCounts {
 /// code and its token total, so the caller controls progress reporting (the
 /// library itself does no I/O to stdout/stderr). It is called from rayon
 /// workers, hence the `Sync` bound. Pass `|_, _| {}` for no reporting.
+///
+/// # Errors
+///
+/// Refuses an `add_k` that is negative, not finite, or so large that smoothing
+/// the vocabulary with it overflows. Also fails when the corpus cannot be read
+/// or tokenized, or when its language count is out of range.
 pub fn train<F>(
     corpus_root: impl AsRef<Path>,
     encoder: &Encoder,
@@ -74,7 +80,18 @@ pub fn train<F>(
 where
     F: Fn(&str, u64) + Sync,
 {
+    ensure!(
+        cfg.add_k.is_finite() && cfg.add_k >= 0.0,
+        "add_k must be a finite number of zero or more, got {}",
+        cfg.add_k
+    );
     let vocab_size = encoder.vocab_size();
+    // Overflow here leaves NaN probabilities; fail before the long count.
+    ensure!(
+        (cfg.add_k * vocab_size as f64).is_finite(),
+        "add_k {:e} is too large to train with",
+        cfg.add_k
+    );
     let mut langs = count_corpus(corpus_root.as_ref(), encoder, cfg, &on_language)?;
 
     // Drop empty languages so ids stay dense and valid.
@@ -154,14 +171,17 @@ where
         token_weight[tok as usize] = weight;
     }
 
-    Ok(LangModel {
+    let model = LangModel {
         version: MODEL_VERSION,
         langs: langs.into_iter().map(|l| l.code).collect(),
         top_k: cfg.top_k,
         vocab_size,
         token_post,
         token_weight,
-    })
+    };
+    // Never hand out a model that `LangModel::load` would refuse.
+    model.validate().context("trained model is invalid")?;
+    Ok(model)
 }
 
 /// Walk the corpus and count token frequencies per language, one language per
@@ -231,4 +251,71 @@ fn count_lang_dir(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use tokenizers::models::bpe::BPE;
+
+    /// Train on two tiny languages, with a tokenizer that knows `a` and `b`.
+    /// `name` keeps the scratch directories of concurrent tests apart.
+    fn train_toy(
+        name: &str,
+        add_k: f64,
+        on_language: impl Fn(&str, u64) + Sync,
+    ) -> Result<LangModel> {
+        let dir = std::env::temp_dir().join(format!("langr-{name}-{}", std::process::id()));
+        for (code, text) in [("en", "aaaa"), ("fr", "bbbb")] {
+            fs::create_dir_all(dir.join("corpus").join(code)).unwrap();
+            fs::write(dir.join("corpus").join(code).join("sample.txt"), text).unwrap();
+        }
+        let vocab = [("a".to_string(), 0), ("b".to_string(), 1)];
+        let bpe = BPE::builder()
+            .vocab_and_merges(vocab, Vec::new())
+            .build()
+            .unwrap();
+        let tokenizer = dir.join("tokenizer.json");
+        tokenizers::Tokenizer::new(bpe)
+            .save(&tokenizer, false)
+            .unwrap();
+        let encoder = Encoder::from_file(&tokenizer).unwrap();
+
+        let cfg = TrainConfig {
+            add_k,
+            ..TrainConfig::default()
+        };
+        let model = train(dir.join("corpus"), &encoder, &cfg, on_language);
+        fs::remove_dir_all(&dir).unwrap();
+        model
+    }
+
+    #[test]
+    fn train_accepts_an_add_k_of_zero_or_more() {
+        for add_k in [0.0, 0.5] {
+            let model = train_toy("accepts", add_k, |_, _| {}).unwrap();
+            assert_eq!(model.modeled_tokens(), 2, "{add_k}");
+        }
+    }
+
+    #[test]
+    fn train_refuses_an_add_k_that_is_negative_or_not_finite() {
+        // A large negative one makes every probability look valid again.
+        for add_k in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -0.5, -1e9] {
+            let err = train_toy("negative", add_k, |_, _| {}).unwrap_err();
+            assert!(err.to_string().contains("add_k"), "{add_k}: {err}");
+        }
+    }
+
+    #[test]
+    fn train_refuses_a_huge_add_k_before_counting_the_corpus() {
+        let counted = AtomicBool::new(false);
+        let err = train_toy("huge", f64::MAX, |_, _| {
+            counted.store(true, Ordering::Relaxed)
+        })
+        .unwrap_err();
+        assert!(err.to_string().contains("add_k"), "{err}");
+        assert!(!counted.load(Ordering::Relaxed));
+    }
 }

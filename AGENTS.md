@@ -255,7 +255,7 @@ One crate. `src/lib.rs` re-exports the library: `detect.rs` (scoring),
 `train.rs`. Each `src/bin/<name>.rs` is the `langr-<name>` binary; `corpus` and
 `pack` build only with the feature of the same name. `examples/` holds `eval`,
 `bench` and `calibrate`. Tests are inline `mod tests` and use toy models, so
-they need no tokenizer or trained model.
+they need no downloaded tokenizer or trained model.
 
 CI (`.github/workflows/ci.yml`) runs:
 

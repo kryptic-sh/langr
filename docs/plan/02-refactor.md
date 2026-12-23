@@ -2,8 +2,8 @@
 
 ## Status
 
-Planned on 2026-12-23, at the owner's request. Nothing is done, and no slice
-starts before the owner says so. The rules are in [AGENTS.md](../../AGENTS.md).
+Planned on 2026-12-23, at the owner's request. No slice starts before the owner
+says so. The rules are in [AGENTS.md](../../AGENTS.md).
 
 ## Survey
 
@@ -14,8 +14,8 @@ responsibility. Production / inline-test lines:
 | File                | Lines    | Verdict                                                                                        |
 | ------------------- | -------- | ---------------------------------------------------------------------------------------------- |
 | `src/bin/corpus.rs` | 509 / 0  | to `src/bin/corpus/main.rs`, with `sources` (what to download) and `flores` (the eval tarball) |
-| `src/train.rs`      | 234 / 0  | `train/count.rs` (reading and counting the corpus); estimating the table stays                 |
-| `src/detect.rs`     | 165 / 61 | leave: the detector and its scoring                                                            |
+| `src/train.rs`      | 255 / 66 | `train/count.rs` (reading and counting the corpus); estimating the table stays                 |
+| `src/detect.rs`     | 172 / 96 | leave: the detector and its scoring                                                            |
 
 The rest need no split.
 
@@ -65,7 +65,8 @@ The rest need no split.
   `use_self` (`LangModel::load`); clippy decides the rest.
 - **Errors.** The library returns `anyhow::Result` from 9 public functions
   (`grep -n -- '-> Result' src/detect.rs src/model.rs src/tokenizer.rs src/train.rs`,
-  less the private `count_corpus` and `count_lang_dir`). See the next section.
+  less the private `count_corpus` and `count_lang_dir` and the test helper
+  `train_toy`). See the next section.
 - **Stringified errors.** `map_err(|e| anyhow!(…))` drops the source at 4 sites
   (`grep -rn 'map_err(|e| anyhow' src`): two in `Encoder` go to the typed error,
   two in the corpus binary to slice 7. `run_job` also keeps only
@@ -74,8 +75,6 @@ The rest need no split.
   with no path.
 - **`unwrap` on input.** `file_stem().unwrap()` in `eval` and `calibrate`
   becomes `let … else`.
-- **Panic on a model file.** `score` indexes `languages[0]`, and nothing checks
-  the numbers in a model. Slice 0.
 - **Discarded `Result`.** `eval` drops `read_dir` entry errors with
   `filter_map(|e| e.ok()…)`; they are propagated. `write_lines` drops its
   `BufWriter` unflushed, losing the last write's error: it calls `flush()`, with
@@ -86,7 +85,7 @@ The rest need no split.
 - **Repeated defaults.** The `langr-detect` binary writes `0.15` instead of
   `DEFAULT_MULTILINGUAL_THRESHOLD`; `langr-train` repeats every value of
   `TrainConfig::default`. Both read the source of the value.
-- **Docs.** No public fallible function has an `# Errors` section.
+- **Docs.** Only `LangModel::validate` and `train` have an `# Errors` section.
 - **`Debug`.** The public `Detector` and `Encoder` have none.
 
 No `unsafe`, no lint `allow`, and no clone that only quiets the borrow checker.
@@ -107,19 +106,22 @@ A new private module `error`, re-exported as `langr::Error` and
 | `WriteModel`    | `path`, `source` |
 | `ReadCorpus`    | `path`, `source` |
 | `LanguageCount` | `found`          |
+| `AddK`          | `found`          |
 
 `ModelDefect` has `TokenPostLen`, `TokenWeightLen`, `LangIdOutOfRange`,
 `BadWeight` and `BadProbability`, with the numbers the messages print. Errors
 from `tokenizers` and `bincode` are
 `Box<dyn std::error::Error + Send + Sync + 'static>`, so neither crate's types
 enter the public API. Serializing a `LangModel` cannot fail, so `save` uses
-`expect` with that reason and there is no variant for it.
+`expect` with that reason and there is no variant for it. `AddK` is both of
+`train`'s `add_k` refusals. Its `validate` call on the trained model becomes an
+`expect` too: those checks rule the failure out, and `InvalidModel` needs a
+`path` that `train` does not have.
 
 Every public change in this plan:
 
 | Item                                                           | Change                                       | Slice |
 | -------------------------------------------------------------- | -------------------------------------------- | ----- |
-| `LangModel::load`, `LangModel::validate`                       | refuse non-finite numbers and negative `p`   | 0     |
 | `Error`, `ModelDefect`                                         | added                                        | 6     |
 | `Detector::load`, `Detector::detect`, `Detector::detect_batch` | return `Error`                               | 6     |
 | `LangModel::save`, `LangModel::load`                           | return `Error`                               | 6     |
@@ -140,15 +142,6 @@ Every slice is one coder and one review. Each move, cut or rename is its own
 commit. A slice that users can see adds its `CHANGELOG.md` entry, under
 `Breaking` where the public API or a flag changes.
 
-0. **Fix the `detect` panic,** before any tag. Write the failing tests first.
-   `score` skips a weight or probability that is not finite, and returns
-   `Detection::undetermined` when no language is left. As a second guard,
-   `validate` refuses a non-finite weight and a non-finite or negative
-   probability; `Detector::new` and `Deserialize` skip it, so it cannot be the
-   only guard. _Proof:_ a zero posterior and a NaN weight no longer panic; a
-   model from `--add-k NaN` fails to load. _Keep:_ zero probabilities
-   (`--add-k 0`) and tiny negative weights valid. `train` can produce the latter
-   by rounding, and `score` already skips them.
 1. **`TAG` and package contents,** one commit each. Rename `TAG` to `LANGR_TAG`
    in `ci.yml`. Add `/AGENTS.md` and `/docs` to `exclude` and `/test/` to
    `.gitignore`, and delete that backlog entry. _Proof:_
@@ -194,9 +187,9 @@ commit. A slice that users can see adds its `CHANGELOG.md` entry, under
    on every corpus I/O error, and the lib.rs and README examples naming
    `langr::Error`. If `thiserror` is chosen, add it with `cargo add`. _Proof:_ a
    test for each variant; assert `source()` on those with a `source` field, and
-   the fields of `ModelVersion` and `LanguageCount`, which have none. The
-   tokenize and training tests need a tiny tokenizer built in the test. _Keep:_
-   `MODEL_VERSION` and the serialized layout.
+   the fields of `ModelVersion`, `LanguageCount` and `AddK`, which have none.
+   The tokenize and training tests need a tiny tokenizer built in the test.
+   _Keep:_ `MODEL_VERSION` and the serialized layout.
 7. **Idiom in the binaries and examples.** `Status::Errored` holds an
    `anyhow::Error`, printed with `{e:#}`. Do not add the URL where ureq's
    message has it: `.call()?` takes no context, and `discover_tatoeba` drops the
@@ -221,8 +214,8 @@ commit. A slice that users can see adds its `CHANGELOG.md` entry, under
   never compiled or run.
 - AGENTS.md's "This project" names the `src/bin` layout and the library's
   modules: slices 2 and 6 update it.
-- `train` and the corpus binary have no tests, so a green run says little about
-  slices 2, 3 and 4. Use the proofs above.
+- The corpus binary has no tests and those of `train` cover only `add_k`, so a
+  green run says little about slices 2, 3 and 4. Use the proofs above.
 - No script or CI step lists tracked files or checks citations.
 
 ## Checks
@@ -234,8 +227,8 @@ Nothing runs on Windows.
 
 ## Order against other plans and branches
 
-- Slices 0 and 1, then the 0.1.1 bump and tag if decision 2 goes that way, then
-  slices 2 to 7.
+- Slice 1, then the 0.1.1 bump and tag if decision 2 goes that way, then slices
+  2 to 7.
 - [01](01-ci-and-release.md) is in progress and closes on the next tag.
 - Open dependency pull requests, all touching `Cargo.toml` or `Cargo.lock`:
   - `ureq` 3 (CI red) changes the code slices 2 and 7 touch. Whichever lands
@@ -266,12 +259,12 @@ Nothing runs on Windows.
 1. **Error derive.** The project has none. (a) `thiserror` 2: a new direct
    dependency, but every build already compiles it through `tokenizers`. (b)
    Hand-written `Display` and `Error`. _Recommended: (a)._
-2. **Release order.** (a) Tag 0.1.1 after slices 0 and 1, then ship the rest as
-   0.2.0. (b) Ship everything in 0.2.0. _Recommended: (a)_, which gets the panic
-   fix out and proves plan 01 on a small change.
-   - Today's `main` differs from `v0.1.0` for users only in `rust-version` (1.84
-     to 1.91), `authors`, the lockfile and the changelog: no library change.
-     0.1.1 would add slices 0 and 1.
+2. **Release order.** (a) Tag 0.1.1 after slice 1, then ship the rest as 0.2.0.
+   (b) Ship everything in 0.2.0. _Recommended: (a)_, which gets the panic fix
+   out and proves plan 01 on a small change.
+   - Apart from the model checks under `[Unreleased]`, `main` differs from
+     `v0.1.0` for users only in `rust-version` (1.84 to 1.91), `authors`, the
+     lockfile and the changelog. 0.1.1 would add slice 1.
    - It needs a version bump and its changelog section first: `preflight` checks
      the tag against `Cargo.toml`.
    - A crates.io publish cannot be undone, only yanked.

@@ -23,6 +23,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The crate now names its author: `authors` in `Cargo.toml` is
   `mxaddict <mxaddict@kryptic.sh>`, so crates.io shows it (0.1.0 listed none).
 
+### Fixed
+
+- `Detector::detect`, `detect_batch` and `detect_ids` no longer panic on a
+  damaged or badly trained model. A weight above 1 or not finite, and a
+  probability outside 0 to 1, are skipped, so a damaged number can no longer
+  outweigh the rest of the text. Input left with no usable probability is `und`.
+- `LangModel::load` and `validate` now refuse a model with such a weight or
+  probability. If a model no longer loads, retrain it with an `add_k` of zero or
+  more, or restore it from a good copy.
+- `train`, and so `langr-train --add-k`, now refuses an `add_k` that is
+  negative, not finite, or so large that the trained model would not load.
+
 ## [0.1.0] - 2026-07-01
 
 Initial release.

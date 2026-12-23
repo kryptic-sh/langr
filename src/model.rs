@@ -65,8 +65,14 @@ impl LangModel {
         Ok(model)
     }
 
-    /// Check the structural invariants that detection relies on, so a truncated
-    /// or malformed model fails at load instead of panicking mid-detection.
+    /// Check the invariants that detection relies on (table lengths, language
+    /// ids, finite weights of at most one, probabilities from zero to one), so
+    /// a damaged or badly trained model fails at load. A weight just below zero
+    /// is valid: training can round one there, and detection skips it.
+    ///
+    /// # Errors
+    ///
+    /// Names the first invariant the model breaks.
     pub fn validate(&self) -> Result<()> {
         ensure!(
             self.token_post.len() == self.vocab_size,
@@ -82,12 +88,22 @@ impl LangModel {
         );
         let n = self.langs.len();
         for (t, post) in self.token_post.iter().enumerate() {
-            for &(lang, _) in post {
+            for &(lang, p) in post {
                 ensure!(
                     (lang as usize) < n,
                     "token {t}: LangId {lang} out of range (langs.len() = {n})"
                 );
+                ensure!(
+                    (0.0..=1.0).contains(&p),
+                    "token {t}: probability {p} is not from 0 to 1"
+                );
             }
+        }
+        for (t, w) in self.token_weight.iter().enumerate() {
+            ensure!(
+                w.is_finite() && *w <= 1.0,
+                "token {t}: weight {w} is above 1 or not finite"
+            );
         }
         Ok(())
     }
@@ -140,5 +156,39 @@ mod tests {
         let mut m = base();
         m.token_weight.pop();
         assert!(m.validate().is_err());
+    }
+
+    #[test]
+    fn validate_rejects_a_weight_above_one_or_not_finite() {
+        for w in [1.5, 1.7e38, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            let mut m = base();
+            m.token_weight[0] = w;
+            assert!(m.validate().is_err(), "weight {w}");
+        }
+    }
+
+    #[test]
+    fn validate_rejects_a_probability_outside_zero_to_one() {
+        let bad = [
+            -0.5,
+            1.5,
+            1.7e38,
+            f32::NAN,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+        ];
+        for p in bad {
+            let mut m = base();
+            m.token_post[0] = vec![(0, p)];
+            assert!(m.validate().is_err(), "probability {p}");
+        }
+    }
+
+    #[test]
+    fn validate_accepts_zero_probabilities_and_weights_rounded_below_zero() {
+        let mut m = base();
+        m.token_post[0] = vec![(0, 1.0), (1, 0.0)];
+        m.token_weight[0] = -1.2e-14;
+        assert!(m.validate().is_ok());
     }
 }
