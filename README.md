@@ -189,7 +189,7 @@ bottleneck — parallelism and letting the compiler vectorize the tokenizer are.
   single-thread (9.4×).
 - **`target-cpu=native`** (in `.cargo/config.toml`) lets LLVM emit AVX2/AVX512
   (or NEON) across `langr` and its dependencies, including the tokenizer. Remove
-  that file for portable binaries.
+  its `[build]` table for portable binaries.
 - **`with_max_input_bytes(n)`** caps how much of each input is tokenized.
   Detection is ~93–99% tokenization and cost scales with length, so on long text
   a prefix bounds latency: on 1.3 KB paragraphs, capping to 512 B is ~3.3×

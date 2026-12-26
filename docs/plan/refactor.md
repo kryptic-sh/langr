@@ -59,7 +59,8 @@ The rest need no split.
     becomes `.filter(|&(_, &v)| v > 0.0)`.
   - rustfmt's 2024 style changes `lib.rs`, `detect.rs`, `model.rs`,
     `tokenizer.rs`, `train.rs` and the `corpus`, `pack` and `train` binaries
-    (mostly import order; checked with `rustfmt --edition 2024 --check`).
+    (mostly import order; checked with
+    `rustfmt --edition 2024 --config imports_layout=Vertical --check`).
   - 2024 selects resolver 3, so dependency updates respect `rust-version`.
 - **Lints.** No `[lints.clippy]`. Add the shared list. Reading finds one
   `use_self` (`LangModel::load`); clippy decides the rest.
@@ -179,10 +180,10 @@ commit. A slice that users can see adds its `CHANGELOG.md` entry, under
    _Proof:_ `--help`, and the old spelling is refused; for the codes, detection
    on the sample corpus prints them. _Keep:_ defaults.
 5. **Edition 2024, then lints,** two commits. The pattern fix, the edition and
-   `cargo fmt --all` go together, since CI checks formatting; cut the resolver
-   half from the [minimum-Rust backlog item](../backlog/msrv-check.md), whose CI
-   job stays open. Then add `[lints.clippy]` and fix what it finds. _Proof:_
-   clippy passes with `--all-features`. _Keep:_ `rust-version`.
+   `cargo fmtv` go together, since CI checks formatting; cut the resolver half
+   from the [minimum-Rust backlog item](../backlog/msrv-check.md), whose CI job
+   stays open. Then add `[lints.clippy]` and fix what it finds. _Proof:_ clippy
+   passes with `--all-features`. _Keep:_ `rust-version`.
 6. **Typed error,** as above, with `# Errors` docs, `Debug`, a `ReadCorpus` path
    on every corpus I/O error, and the lib.rs and README examples naming
    `langr::Error`. If `thiserror` is chosen, add it with `cargo add`. _Proof:_ a
@@ -221,10 +222,10 @@ commit. A slice that users can see adds its `CHANGELOG.md` entry, under
 
 ## Checks
 
-Per slice: `cargo fmt --all -- --check`, then clippy, build, nextest and
-doctests with the flags in AGENTS.md "This project". Before landing, the whole
-list there. Only CI proves macOS, and only a tag proves the `LANGR_TAG` rename.
-Nothing runs on Windows.
+Per slice: `cargo fmtv --check`, then clippy, build, nextest and doctests with
+the flags in AGENTS.md "This project". Before landing, the whole list there.
+Only CI proves macOS, and only a tag proves the `LANGR_TAG` rename. Nothing runs
+on Windows.
 
 ## Order against other plans and branches
 

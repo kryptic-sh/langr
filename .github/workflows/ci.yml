@@ -59,9 +59,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: checks
-        uses: kryptic-sh/actions/rust-checks@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
+        uses: kryptic-sh/actions/rust-checks@b4fe760810d1fc982e8ca6da192e37d725064587 # v0.11.0
         with:
           fmt: 'true'
+          fmt-alias: fmtv
           audit: 'true'
           deny: 'true'
           machete: 'true'
@@ -75,7 +76,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: checks
-        uses: kryptic-sh/actions/rust-checks@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
+        uses: kryptic-sh/actions/rust-checks@b4fe760810d1fc982e8ca6da192e37d725064587 # v0.11.0
         with:
           all-features: 'true'
           extra-clippy-args: --all-features

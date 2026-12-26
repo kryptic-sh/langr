@@ -20,6 +20,8 @@ exclude = [
   "/scripts",
   "/models",
   "/THIRD-PARTY-LICENSES.md",
+  "/.cargo",
+  "/.git-blame-ignore-revs",
 ]
 
 [lib]
