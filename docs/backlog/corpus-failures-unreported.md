@@ -11,5 +11,5 @@ Found by reading `src/bin/corpus.rs`, not reproduced.
   fixed-list source does not have.
 - **`--retries 0` reports every job as failed** with an empty message.
 
-[Plan 02](../plan/02-refactor.md) fixes the flush and the zero attempts, not the
-rest.
+The [refactor plan](../plan/refactor.md) fixes the flush and the zero attempts,
+not the rest.

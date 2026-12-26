@@ -1,4 +1,4 @@
-# 02 — Refactor: seams, names and idiom
+# Refactor: seams, names and idiom
 
 ## Status
 

@@ -3,8 +3,8 @@
 2026-12-23
 
 Library users also build `clap` and `serde_json`, which only the binaries and
-examples use. `anyhow` joins them once the typed error of
-[plan 02](../plan/02-refactor.md) lands; until then the library uses it too.
+examples use. `anyhow` joins them once the typed error of the
+[refactor plan](../plan/refactor.md) lands; until then the library uses it too.
 
 The options:
 
