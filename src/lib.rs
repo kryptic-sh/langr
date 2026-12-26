@@ -22,6 +22,12 @@ pub mod train;
 
 pub use detect::Detector;
 pub use model::LangModel;
-pub use schema::{Detection, LangScore};
+pub use schema::{
+    Detection,
+    LangScore,
+};
 pub use tokenizer::Encoder;
-pub use train::{train, TrainConfig};
+pub use train::{
+    train,
+    TrainConfig,
+};

@@ -1,6 +1,9 @@
 //! Public output schema returned by the detector.
 
-use serde::{Deserialize, Serialize};
+use serde::{
+    Deserialize,
+    Serialize,
+};
 
 /// Language code used when nothing scores (empty / all-unknown input).
 pub const UNDETERMINED: &str = "und";

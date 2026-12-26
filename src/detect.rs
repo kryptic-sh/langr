@@ -1,7 +1,10 @@
 //! Runtime detector: tokenize -> aggregate per-token posteriors -> mixture.
 
 use crate::model::LangModel;
-use crate::schema::{Detection, LangScore};
+use crate::schema::{
+    Detection,
+    LangScore,
+};
 use crate::tokenizer::Encoder;
 use anyhow::Result;
 use rayon::prelude::*;
@@ -173,7 +176,10 @@ fn score(model: &LangModel, multilingual_threshold: f32, ids: &[u32]) -> Detecti
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{LangModel, MODEL_VERSION};
+    use crate::model::{
+        LangModel,
+        MODEL_VERSION,
+    };
 
     /// Toy model over vocab {1 => fr, 2 => en}; token 0 is noise.
     fn toy_model() -> LangModel {

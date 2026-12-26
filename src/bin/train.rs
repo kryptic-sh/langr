@@ -2,7 +2,10 @@
 
 use anyhow::Result;
 use clap::Parser;
-use langr::train::{train, TrainConfig};
+use langr::train::{
+    train,
+    TrainConfig,
+};
 use langr::Encoder;
 use std::path::PathBuf;
 

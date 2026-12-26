@@ -20,13 +20,28 @@
 //! Downloads run in parallel with retries; failures are reported, never
 //! silently dropped. Enable with `--features corpus`.
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{
+    anyhow,
+    Context,
+    Result,
+};
 use bzip2_rs::DecoderReader;
 use clap::Parser;
 use rayon::prelude::*;
-use std::io::{BufRead, BufReader, Read, Write};
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::io::{
+    BufRead,
+    BufReader,
+    Read,
+    Write,
+};
+use std::path::{
+    Path,
+    PathBuf,
+};
+use std::sync::atomic::{
+    AtomicUsize,
+    Ordering,
+};
 use std::time::Duration;
 
 #[derive(Parser)]

@@ -9,12 +9,21 @@
 //!   --model models/langr-v1.bin --tokenizer tokenizer.json --out models/manifest.json
 //! ```
 
-use anyhow::{Context, Result};
+use anyhow::{
+    Context,
+    Result,
+};
 use clap::Parser;
 use langr::model::MODEL_VERSION;
 use langr::LangModel;
-use sha2::{Digest, Sha256};
-use std::path::{Path, PathBuf};
+use sha2::{
+    Digest,
+    Sha256,
+};
+use std::path::{
+    Path,
+    PathBuf,
+};
 
 #[derive(Parser)]
 #[command(about = "Write a release manifest (hashes + language list) for a model")]

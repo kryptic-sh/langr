@@ -6,8 +6,16 @@
 //! are skipped at detection time. Storing only top-K keeps the table at a few
 //! MB instead of `vocab_size * num_langs` dense floats.
 
-use anyhow::{bail, ensure, Context, Result};
-use serde::{Deserialize, Serialize};
+use anyhow::{
+    bail,
+    ensure,
+    Context,
+    Result,
+};
+use serde::{
+    Deserialize,
+    Serialize,
+};
 use std::path::Path;
 
 /// Index into [`LangModel::langs`].

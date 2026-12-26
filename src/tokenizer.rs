@@ -2,7 +2,10 @@
 //! BPE vocab). We only ever load and encode — never train — so the heavy
 //! trainer dependencies of the `tokenizers` crate are turned off.
 
-use anyhow::{anyhow, Result};
+use anyhow::{
+    anyhow,
+    Result,
+};
 use std::path::Path;
 use tokenizers::Tokenizer;
 

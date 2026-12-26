@@ -19,14 +19,30 @@
 //!   4. Keep the top-K languages per token; store a discriminative weight
 //!      (`1 - normalized entropy`) so shared function-subwords count for less.
 
-use crate::model::{LangId, LangModel, Posterior, MODEL_VERSION};
+use crate::model::{
+    LangId,
+    LangModel,
+    Posterior,
+    MODEL_VERSION,
+};
 use crate::tokenizer::Encoder;
-use anyhow::{bail, ensure, Context, Result};
+use anyhow::{
+    bail,
+    ensure,
+    Context,
+    Result,
+};
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::fs;
-use std::io::{BufRead, BufReader};
-use std::path::{Path, PathBuf};
+use std::io::{
+    BufRead,
+    BufReader,
+};
+use std::path::{
+    Path,
+    PathBuf,
+};
 
 /// Knobs for [`train`].
 #[derive(Debug, Clone)]
@@ -256,7 +272,10 @@ fn count_lang_dir(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{
+        AtomicBool,
+        Ordering,
+    };
     use tokenizers::models::bpe::BPE;
 
     /// Train on two tiny languages, with a tokenizer that knows `a` and `b`.
